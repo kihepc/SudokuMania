@@ -39,8 +39,18 @@ public class DropTarget : MonoBehaviour, IDropHandler
             // Если мы перетащили число в ТУ ЖЕ САМУЮ ячейку — ничего не делаем
             if (draggableNumber.CurrentCell == this) return;
 
-            // Сообщаем старой ячейке (GridCell), что она теперь пуста
-            draggableNumber.CurrentCell.GetComponent<GridCell>().ClearValue();
+            // Получаем старую ячейку и её значение
+            GridCell oldCell = draggableNumber.CurrentCell.GetComponent<GridCell>();
+            int oldValue = oldCell.CurrentValue;
+
+            // Возвращаем старую цифру в банк
+            if (oldValue >= 1 && oldValue <= 9 && SudokuManager.Instance != null)
+            {
+                SudokuManager.Instance.ReturnNumber(oldValue);
+            }
+
+            // Очищаем значение в старой ячейке
+            oldCell.ClearValue();
         }
 
         // 2. ОБРАБОТКА КОНФЛИКТА (если в целевой ячейке УЖЕ кто-то есть)
@@ -51,6 +61,13 @@ public class DropTarget : MonoBehaviour, IDropHandler
 
             if (existingDraggable != null)
             {
+                // Если точно такое же число — ничего не меняем, возвращаем перетаскиваемое обратно
+                if (existingDraggable.NumberValue == value)
+                {
+                    draggableNumber.ReturnToSpawn();
+                    return;
+                }
+
                 // Возвращаем вытесненное число в счетчик банка
                 if (SudokuManager.Instance != null)
                     SudokuManager.Instance.ReturnNumber(existingDraggable.NumberValue);
@@ -64,12 +81,9 @@ public class DropTarget : MonoBehaviour, IDropHandler
             }
         }
 
-        // 3. СПИСЫВАНИЕ ИЗ БАНКА (только если число берется впервые из панели спавна)
-        if (!draggableNumber.IsPlacedOnGrid)
-        {
-            if (SudokuManager.Instance != null)
-                SudokuManager.Instance.UseNumber(value);
-        }
+        // 3. СПИСЫВАНИЕ ИЗ БАНКА (всегда, кроме случая перетаскивания в ту же ячейку)
+        if (SudokuManager.Instance != null)
+            SudokuManager.Instance.UseNumber(value);
 
         // 4. ПРИВЯЗКА К НОВОЙ ЯЧЕЙКЕ
         draggableNumber.IsPlacedOnGrid = true;
