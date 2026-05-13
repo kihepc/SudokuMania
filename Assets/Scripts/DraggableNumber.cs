@@ -1,0 +1,121 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+{
+    [Header("Настройки значения")]
+    [Tooltip("Значение цифры (1 для Number 1, 9 для Number 9). Установите вручную в Инспекторе.")]
+    public int InitialValue; 
+    
+    // Значение, которое будет считываться DropTarget
+    public int NumberValue { get; private set; }
+
+    // Флаг: true, если число сейчас стоит в ячейке поля
+    public bool IsPlacedOnGrid { get; set; }
+
+    // Ссылка на DropTarget ячейки, в которой сейчас лежит число
+    public DropTarget CurrentCell { get; set; }
+
+    private RectTransform _rectTransform;
+    private Canvas _mainCanvas;
+    private CanvasGroup _canvasGroup; 
+    
+    private Transform _originalParent; 
+    private Transform _originalSpawnSlot; 
+
+    private void Start()
+    {
+        _rectTransform = GetComponent<RectTransform>();
+        _mainCanvas = GetComponentInParent<Canvas>();
+        _canvasGroup = GetComponent<CanvasGroup>();
+        
+        // Установка фактического значения
+        NumberValue = InitialValue; 
+        
+        // Запоминаем самый первый родительский слот (где кнопка лежит в меню спавна)
+        _originalSpawnSlot = transform.parent; 
+
+        // Проверка диапазона
+        if (NumberValue < 1 || NumberValue > 9)
+        {
+            Debug.LogError($"Объект {gameObject.name} имеет неверное значение InitialValue ({InitialValue}). Должно быть от 1 до 9.");
+        }
+    }
+
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        // Запоминаем родителя перед началом перетаскивания
+        _originalParent = _rectTransform.parent;
+        
+        // Переносим на Canvas, чтобы объект был поверх всех остальных
+        _rectTransform.SetParent(_mainCanvas.transform);
+        _rectTransform.SetAsLastSibling(); 
+        
+        // Отключаем блокировку лучей, чтобы DropTarget под нами мог поймать событие
+        _canvasGroup.blocksRaycasts = false;
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        // Двигаем объект за курсором с учетом масштаба Canvas
+        _rectTransform.anchoredPosition += eventData.delta / _mainCanvas.scaleFactor;
+    }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        _canvasGroup.blocksRaycasts = true;
+
+        // Если после отпускания мышки объект НЕ попал в DropTarget (родитель все еще Canvas)
+        if (_rectTransform.parent == _mainCanvas.transform) 
+        {
+            // Если число было утащено С ПОЛЯ и выброшено в пустоту
+            if (IsPlacedOnGrid)
+            {
+                // Возвращаем единицу в банк через менеджер
+                if (SudokuManager.Instance != null)
+                {
+                    SudokuManager.Instance.ReturnNumber(NumberValue);
+                }
+                
+                // Сбрасываем флаги
+                IsPlacedOnGrid = false;
+                CurrentCell = null;
+
+                // Если это была временная фишка на поле, её можно уничтожить или вернуть в банк
+                ReturnToSpawn();
+            }
+            else
+            {
+                // Если просто тащили из банка и не попали — возвращаем на место
+                ReturnToOriginalPosition();
+            }
+        }
+    }
+    
+    public void ReturnToOriginalPosition()
+    {
+        _rectTransform.SetParent(_originalParent); 
+        _rectTransform.anchoredPosition = Vector2.zero; 
+    }
+
+    public void ReturnToSpawn()
+    {
+        // Возвращает объект в исходный слот на панели цифр
+        if (_originalSpawnSlot != null)
+        {
+            _rectTransform.SetParent(_originalSpawnSlot); 
+            _rectTransform.anchoredPosition = Vector2.zero; 
+        }
+        else
+        {
+            Destroy(gameObject); 
+        }
+    }
+    
+    // Метод для установки значения (если нужно программно)
+    public void SetValue(int value)
+    {
+        InitialValue = value;
+        NumberValue = value;
+    }
+}
