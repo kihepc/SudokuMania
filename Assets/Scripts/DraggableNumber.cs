@@ -42,16 +42,25 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
         }
     }
 
+    private bool _wasInBankBeforeDrag;
+    public bool WasInBankBeforeDrag => _wasInBankBeforeDrag;
+    private bool _wasPlacedFromBank;
+
     public void OnBeginDrag(PointerEventData eventData)
     {
-        // Запоминаем родителя перед началом перетаскивания
         _originalParent = _rectTransform.parent;
         
-        // Переносим на Canvas, чтобы объект был поверх всех остальных
+        _wasInBankBeforeDrag = !IsPlacedOnGrid;
+        _wasPlacedFromBank = false;
+        
+        if (_wasInBankBeforeDrag && SudokuManager.Instance != null)
+        {
+            SudokuManager.Instance.UseNumber(NumberValue);
+        }
+        
         _rectTransform.SetParent(_mainCanvas.transform);
         _rectTransform.SetAsLastSibling(); 
         
-        // Отключаем блокировку лучей, чтобы DropTarget под нами мог поймать событие
         _canvasGroup.blocksRaycasts = false;
     }
 
@@ -65,30 +74,34 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
     {
         _canvasGroup.blocksRaycasts = true;
 
-        // Если после отпускания мышки объект НЕ попал в DropTarget (родитель все еще Canvas)
         if (_rectTransform.parent == _mainCanvas.transform) 
         {
-            // Если число было утащено С ПОЛЯ и выброшено в пустоту
-            if (IsPlacedOnGrid)
+            if (_wasInBankBeforeDrag)
             {
-                // Возвращаем единицу в банк через менеджер
                 if (SudokuManager.Instance != null)
                 {
                     SudokuManager.Instance.ReturnNumber(NumberValue);
                 }
-                
-                // Сбрасываем флаги
-                IsPlacedOnGrid = false;
-                CurrentCell = null;
-
-                // Если это была временная фишка на поле, её можно уничтожить или вернуть в банк
+                _wasInBankBeforeDrag = false;
                 ReturnToSpawn();
             }
-            else
+            else if (IsPlacedOnGrid)
             {
-                // Если просто тащили из банка и не попали — возвращаем на место
-                ReturnToOriginalPosition();
+                if (SudokuManager.Instance != null && !_wasPlacedFromBank)
+                {
+                    SudokuManager.Instance.ReturnNumber(NumberValue);
+                }
+                
+                IsPlacedOnGrid = false;
+                CurrentCell = null;
+                _wasPlacedFromBank = false;
+
+                ReturnToSpawn();
             }
+        }
+        else
+        {
+            _wasInBankBeforeDrag = false;
         }
     }
     
@@ -117,5 +130,15 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
     {
         InitialValue = value;
         NumberValue = value;
+    }
+    
+    public void MarkAsPlacedFromBank()
+    {
+        _wasPlacedFromBank = true;
+    }
+    
+    public void ResetPlacementState()
+    {
+        _wasPlacedFromBank = false;
     }
 }

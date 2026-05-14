@@ -33,27 +33,25 @@ public class DropTarget : MonoBehaviour, IDropHandler
             return;
         }
 
-        // 1. ОЧИСТКА ПРЕДЫДУЩЕЙ ЯЧЕЙКИ (если мы перетащили число с другого места поля)
+        // 3. ВОЗВРАТ СТАРОГО значения (если перетащили с поля на другую ячейку)
+        // UseNumber для нового значения уже вызван в OnBeginDrag
         if (draggableNumber.IsPlacedOnGrid && draggableNumber.CurrentCell != null)
         {
-            // Если мы перетащили число в ТУ ЖЕ САМУЮ ячейку — ничего не делаем
             if (draggableNumber.CurrentCell == this) return;
 
-            // Получаем старую ячейку и её значение
             GridCell oldCell = draggableNumber.CurrentCell.GetComponent<GridCell>();
             int oldValue = oldCell.CurrentValue;
 
-            // Возвращаем старую цифру в банк
             if (oldValue >= 1 && oldValue <= 9 && SudokuManager.Instance != null)
             {
                 SudokuManager.Instance.ReturnNumber(oldValue);
             }
 
-            // Очищаем значение в старой ячейке
             oldCell.ClearValue();
         }
 
-        // 2. ОБРАБОТКА КОНФЛИКТА (если в целевой ячейке УЖЕ кто-то есть)
+        // 4. ОБРАБОТКА КОНФЛИКТА (если в целевой ячейке УЖЕ кто-то есть)
+        // UseNumber для вытесняемого числа НЕ вызываем — его UseNumber уже был вызван в OnBeginDrag этой цифры
         if (transform.childCount > 0)
         {
             Transform existingChild = transform.GetChild(0);
@@ -61,39 +59,34 @@ public class DropTarget : MonoBehaviour, IDropHandler
 
             if (existingDraggable != null)
             {
-                // Если точно такое же число — ничего не меняем, возвращаем перетаскиваемое обратно
                 if (existingDraggable.NumberValue == value)
                 {
+                    if (draggableNumber.WasInBankBeforeDrag && SudokuManager.Instance != null)
+                    {
+                        SudokuManager.Instance.ReturnNumber(value);
+                    }
                     draggableNumber.ReturnToSpawn();
                     return;
                 }
-
-                // Возвращаем вытесненное число в счетчик банка
-                if (SudokuManager.Instance != null)
-                    SudokuManager.Instance.ReturnNumber(existingDraggable.NumberValue);
 
                 existingDraggable.ReturnToSpawn();
             }
             else
             {
-                // Если там был клон от SolveBoard или что-то без скрипта — просто удаляем
                 Destroy(existingChild.gameObject);
             }
         }
 
-        // 3. СПИСЫВАНИЕ ИЗ БАНКА (всегда, кроме случая перетаскивания в ту же ячейку)
-        if (SudokuManager.Instance != null)
-            SudokuManager.Instance.UseNumber(value);
-
-        // 4. ПРИВЯЗКА К НОВОЙ ЯЧЕЙКЕ
+        // 5. ПРИВЯЗКА К НОВОЙ ЯЧЕЙКЕ
         draggableNumber.IsPlacedOnGrid = true;
         draggableNumber.CurrentCell = this;
+        draggableNumber.MarkAsPlacedFromBank();
 
         // Визуально крепим объект к ячейке
         draggableObject.transform.SetParent(transform);
         draggableObject.GetComponent<RectTransform>().anchoredPosition = Vector2.zero;
 
-        // 5. ОБНОВЛЕНИЕ ДАННЫХ И ПРОВЕРКА ПОБЕДЫ
+        // 6. ОБНОВЛЕНИЕ ДАННЫХ И ПРОВЕРКА ПОБЕДЫ
         _gridCell.SetValue(value);
 
         if (SudokuManager.Instance != null)
