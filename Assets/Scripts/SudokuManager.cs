@@ -229,8 +229,7 @@ public class SudokuManager : MonoBehaviour
             // Получаем соответствующий префаб (индекс 0 = цифра 1, индекс 8 = цифра 9)
             int prefabIndex = solutionValue - 1; 
             if (prefabIndex < 0 || prefabIndex >= GridSize) continue;
-
-            // <<< ИСПРАВЛЕНО: Объявление переменной numberPrefab >>>
+            
             GameObject numberPrefab = NumberPrefabs[prefabIndex]; 
             
             // Создаем новый объект цифры и делаем его дочерним элементом ячейки
