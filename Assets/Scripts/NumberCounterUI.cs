@@ -36,19 +36,16 @@ public class NumberCounterUI : MonoBehaviour
 
 private void UpdateDisplay(int number, int count)
      {
-         if (number != _numberValue) return;
+         if (number != _numberValue || _counterText == null) return;
 
          if (count <= 0)
          {
-             gameObject.SetActive(false);
+             _counterText.gameObject.SetActive(false);
          }
          else
          {
-             gameObject.SetActive(true);
-             if (_counterText != null)
-             {
-                 _counterText.text = count.ToString();
-             }
+             _counterText.gameObject.SetActive(true);
+             _counterText.text = count.ToString();
          }
      }
 }
