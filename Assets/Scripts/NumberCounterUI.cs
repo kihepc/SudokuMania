@@ -34,22 +34,21 @@ public class NumberCounterUI : MonoBehaviour
         }
     }
 
-    private void UpdateDisplay(int number, int count)
-    {
-        // Проверяем, что обновление пришло именно для нашей цифры
-        if (number == _numberValue && _counterText != null)
-        {
-            if (count <= 0)
-            {
-                // Если цифр 0, скрываем весь объект со счетчиком
-                _counterText.gameObject.SetActive(false);
-            }
-            else
-            {
-                // Если цифры есть, включаем объект и обновляем текст
-                _counterText.gameObject.SetActive(true);
-                _counterText.text = count.ToString();
-            }
-        }
-    }
+private void UpdateDisplay(int number, int count)
+     {
+         if (number != _numberValue) return;
+
+         if (count <= 0)
+         {
+             gameObject.SetActive(false);
+         }
+         else
+         {
+             gameObject.SetActive(true);
+             if (_counterText != null)
+             {
+                 _counterText.text = count.ToString();
+             }
+         }
+     }
 }

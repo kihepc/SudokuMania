@@ -33,22 +33,16 @@ public class DropTarget : MonoBehaviour, IDropHandler
             return;
         }
 
-        // 3. ВОЗВРАТ СТАРОГО значения (если перетащили с поля на другую ячейку)
-        // UseNumber для нового значения уже вызван в OnBeginDrag
-        if (draggableNumber.IsPlacedOnGrid && draggableNumber.CurrentCell != null)
-        {
-            if (draggableNumber.CurrentCell == this) return;
+// 3. ВОЗВРАТ ЯЧЕЙКИ (если перетащили с поля на другую ячейку)
+         // Цифра переносится, а не возвращается в банк — ReturnNumber НЕ нужен.
+         if (draggableNumber.IsPlacedOnGrid && draggableNumber.CurrentCell != null)
+         {
+             if (draggableNumber.CurrentCell == this) return;
 
-            GridCell oldCell = draggableNumber.CurrentCell.GetComponent<GridCell>();
-            int oldValue = oldCell.CurrentValue;
+             GridCell oldCell = draggableNumber.CurrentCell.GetComponent<GridCell>();
 
-            if (oldValue >= 1 && oldValue <= 9 && SudokuManager.Instance != null)
-            {
-                SudokuManager.Instance.ReturnNumber(oldValue);
-            }
-
-            oldCell.ClearValue();
-        }
+             oldCell.ClearValue();
+         }
 
         // 4. ОБРАБОТКА КОНФЛИКТА (если в целевой ячейке УЖЕ кто-то есть)
         // UseNumber для вытесняемого числа НЕ вызываем — его UseNumber уже был вызван в OnBeginDrag этой цифры
@@ -57,20 +51,27 @@ public class DropTarget : MonoBehaviour, IDropHandler
             Transform existingChild = transform.GetChild(0);
             DraggableNumber existingDraggable = existingChild.GetComponent<DraggableNumber>();
 
-            if (existingDraggable != null)
-            {
-                if (existingDraggable.NumberValue == value)
-                {
-                    if (draggableNumber.WasInBankBeforeDrag && SudokuManager.Instance != null)
-                    {
-                        SudokuManager.Instance.ReturnNumber(value);
-                    }
-                    draggableNumber.ReturnToSpawn();
-                    return;
-                }
+if (existingDraggable != null)
+             {
+                 if (existingDraggable.NumberValue == value)
+                 {
+                     if (draggableNumber.WasInBankBeforeDrag && SudokuManager.Instance != null)
+                     {
+                         SudokuManager.Instance.ReturnNumber(value);
+                     }
+                     draggableNumber.ReturnToSpawn();
+                     return;
+                 }
 
-                existingDraggable.ReturnToSpawn();
-            }
+                 // Вытесняемая цифра другого значения — возвращаем её в банк
+                 if (SudokuManager.Instance != null)
+                 {
+                     SudokuManager.Instance.ReturnNumber(existingDraggable.NumberValue);
+                 }
+                 existingDraggable.IsPlacedOnGrid = false;
+                 existingDraggable.CurrentCell = null;
+                 existingDraggable.ReturnToSpawn();
+             }
             else
             {
                 Destroy(existingChild.gameObject);
