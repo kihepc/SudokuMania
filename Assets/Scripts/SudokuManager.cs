@@ -84,8 +84,41 @@ public class SudokuManager : MonoBehaviour
 
         for (int i = 0; i < 9; i++)
         {
-            _remainingNumbers[i] = 9 - givenCounts[i];
+            int remaining = 9 - givenCounts[i];
+            _remainingNumbers[i] = remaining;
             OnNumberCountChanged?.Invoke(i + 1, _remainingNumbers[i]);
+            RebuildBankForDigit(i, remaining);
+        }
+    }
+
+    private void RebuildBankForDigit(int digitIndex, int count)
+    {
+        GameObject template = NumberPrefabs[digitIndex];
+        Transform slot = template.transform.parent;
+
+        var toDestroy = new List<GameObject>();
+        foreach (Transform child in slot)
+        {
+            if (child.gameObject == template) continue;
+            if (child.GetComponent<DraggableNumber>() != null)
+                toDestroy.Add(child.gameObject);
+        }
+        foreach (var obj in toDestroy)
+            Destroy(obj);
+
+        if (count <= 0)
+        {
+            template.SetActive(false);
+            return;
+        }
+
+        template.SetActive(true);
+        template.GetComponent<RectTransform>().anchoredPosition = Vector2.zero;
+
+        for (int i = 1; i < count; i++)
+        {
+            GameObject copy = Instantiate(template, slot);
+            copy.GetComponent<RectTransform>().anchoredPosition = Vector2.zero;
         }
     }
 

@@ -55,6 +55,11 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
         
         if (_wasInBankBeforeDrag && SudokuManager.Instance != null)
         {
+            if (SudokuManager.Instance.GetRemainingCount(NumberValue) <= 0)
+            {
+                eventData.pointerDrag = null;
+                return;
+            }
             SudokuManager.Instance.UseNumber(NumberValue);
         }
         
