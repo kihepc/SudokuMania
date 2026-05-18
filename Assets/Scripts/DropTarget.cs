@@ -20,6 +20,9 @@ public class DropTarget : MonoBehaviour, IDropHandler
         GameObject draggableObject = eventData.pointerDrag;
         if (draggableObject == null) return;
 
+        // Нельзя класть на данную (заблокированную) ячейку
+        if (_gridCell.IsGiven) return;
+
         DraggableNumber draggableNumber = draggableObject.GetComponent<DraggableNumber>();
         if (draggableNumber == null) return;
 

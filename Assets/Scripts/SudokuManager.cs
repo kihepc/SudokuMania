@@ -19,18 +19,8 @@ public class SudokuManager : MonoBehaviour
     [Tooltip("Перетащите сюда 9 объектов-цифр (Number 1 до Number 9) с панели спавна. Порядок важен: 1, 2, 3, 4, 5, 6, 7, 8, 9.")]
     public GameObject[] NumberPrefabs; // Индекс 0 соответствует цифре 1.
 
-    // Заранее известное правильное решение для кнопки "Решить"
-    private readonly int[,] _knownSolutionBoard = {
-        {5, 3, 4, 6, 7, 8, 9, 1, 2},
-        {6, 7, 2, 1, 9, 5, 3, 4, 8},
-        {1, 9, 8, 3, 4, 2, 5, 6, 7},
-        {8, 5, 9, 7, 6, 1, 4, 2, 3},
-        {4, 2, 6, 8, 5, 3, 7, 9, 1},
-        {7, 1, 3, 9, 2, 4, 8, 5, 6},
-        {9, 6, 1, 5, 3, 7, 2, 8, 4},
-        {2, 8, 7, 4, 1, 9, 6, 3, 5},
-        {3, 4, 5, 2, 8, 6, 1, 7, 9}
-    };
+    // Решение текущего пазла (из GameData)
+    private int[,] _solutionBoard;
     
     private const int GridSize = 9; // Размер сетки 9x9
 
@@ -60,6 +50,67 @@ public class SudokuManager : MonoBehaviour
         if (AllCells.Length != GridSize * GridSize)
         {
             Debug.LogError($"Найдено {AllCells.Length} ячеек. Ожидается {GridSize * GridSize}. Убедитесь, что все ячейки имеют скрипт GridCell и его координаты Row/Column установлены.");
+        }
+
+        if (GameData.PuzzleBoard != null)
+        {
+            _solutionBoard = GameData.SolutionBoard;
+            InitializeFromPuzzle();
+            GameData.Clear();
+        }
+        else
+        {
+            Debug.LogError("Нет данных пазла в GameData! Сгенерируйте пазл через меню сложности.");
+        }
+    }
+
+    private void InitializeFromPuzzle()
+    {
+        int[,] puzzle = GameData.PuzzleBoard;
+        int[] givenCounts = new int[9];
+
+        foreach (var cell in AllCells)
+        {
+            int val = puzzle[cell.Row, cell.Column];
+            if (val != 0)
+            {
+                cell.SetValue(val);
+                cell.IsGiven = true;
+                givenCounts[val - 1]++;
+
+                SpawnNumberOnCell(cell, val, true);
+            }
+        }
+
+        for (int i = 0; i < 9; i++)
+        {
+            _remainingNumbers[i] = 9 - givenCounts[i];
+            OnNumberCountChanged?.Invoke(i + 1, _remainingNumbers[i]);
+        }
+    }
+
+    private void SpawnNumberOnCell(GridCell cell, int value, bool isGiven)
+    {
+        int prefabIndex = value - 1;
+        if (prefabIndex < 0 || prefabIndex >= GridSize) return;
+
+        GameObject numberPrefab = NumberPrefabs[prefabIndex];
+        GameObject newNumber = Instantiate(numberPrefab, cell.transform);
+
+        var draggable = newNumber.GetComponent<DraggableNumber>();
+        if (draggable != null)
+            draggable.SetValue(value);
+
+        newNumber.GetComponent<RectTransform>().anchoredPosition = Vector2.zero;
+
+        TextMeshProUGUI numberText = newNumber.GetComponentInChildren<TextMeshProUGUI>();
+        if (numberText != null)
+            numberText.text = value.ToString();
+
+        if (isGiven)
+        {
+            Destroy(newNumber.GetComponent<DraggableNumber>());
+            Destroy(newNumber.GetComponent<CanvasGroup>());
         }
     }
 
@@ -221,7 +272,9 @@ public class SudokuManager : MonoBehaviour
         // 2. Установка значений и визуальных элементов
         foreach (var cell in AllCells)
         {
-            int solutionValue = _knownSolutionBoard[cell.Row, cell.Column];
+            if (cell.IsGiven) continue;
+
+            int solutionValue = _solutionBoard[cell.Row, cell.Column];
             
             // Устанавливаем значение в ячейку данных
             cell.SetValue(solutionValue);
@@ -271,6 +324,8 @@ public class SudokuManager : MonoBehaviour
     {
         foreach (var cell in AllCells)
         {
+            if (cell.IsGiven) continue;
+
             // 1. Сбросить значение данных
             cell.ClearValue(); 
             

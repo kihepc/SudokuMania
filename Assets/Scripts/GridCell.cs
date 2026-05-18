@@ -9,7 +9,10 @@ public class GridCell : MonoBehaviour
     public int Column; 
     
     // Текущее значение в ячейке. -1, если ячейка пуста.
-    public int CurrentValue { get; private set; } = -1; 
+    public int CurrentValue { get; private set; } = -1;
+
+    // Является ли ячейка данной (заблокирована, нельзя менять)
+    public bool IsGiven { get; set; }
 
     // Метод для обновления значения ячейки, вызывается из DropTarget.
     public void SetValue(int value)

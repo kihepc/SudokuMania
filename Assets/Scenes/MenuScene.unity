@@ -516,7 +516,7 @@ MonoBehaviour:
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 800, y: 600}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 1
+  m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -579,6 +579,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EdgeSwipeDetector
   minSwipeDistance: 50
   edgeThreshold: 30
+  maxVerticalDeviation: 50
 --- !u!1 &961739749
 GameObject:
   m_ObjectHideFlags: 0

@@ -4,11 +4,14 @@ using UnityEngine.EventSystems;
 public class EdgeSwipeDetector : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 {
     [Header("Настройки свайпа")]
-    [Tooltip("Минимальное расстояние свайпа от края (в пикселях UI)")]
-    public float minSwipeDistance = 50f;
-
-    [Tooltip("Максимальное расстояние от края, где можно начать свайп (в пикселях UI)")]
-    public float edgeThreshold = 30f;
+    [Tooltip("Минимальная длина свайпа для выхода (в пикселях)")]
+    public float minSwipeDistance = 100f;
+    
+    [Tooltip("Допустимая зона от края экрана (в пикселях)")]
+    public float edgeThreshold = 40f;
+    
+    [Tooltip("Максимальное отклонение по вертикали, чтобы считаться горизонтальным свайпом")]
+    public float maxVerticalDeviation = 50f;
 
     private Vector2 _startPosition;
     private bool _isSwipingFromEdge = false;
@@ -16,35 +19,22 @@ public class EdgeSwipeDetector : MonoBehaviour, IPointerDownHandler, IPointerUpH
 
     private void Start()
     {
-        // Получаем камеру, которая рендерит UI (обычно Main Camera в URP)
         _uiCamera = Camera.main;
-        if (_uiCamera == null)
-        {
-            Debug.LogError("Не найдена камера с тегом 'MainCamera'. Убедитесь, что у вас есть камера с этим тегом.");
-        }
+        // Для Screen Space - Overlay камера должна быть null
+        if (GetComponentInParent<Canvas>().renderMode == RenderMode.ScreenSpaceOverlay)
+            _uiCamera = null;
     }
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        // Проверяем, началось ли касание близко к левому или правому краю
-        RectTransform rectTransform = GetComponent<RectTransform>();
-        Vector2 localPoint;
-        
-        // Преобразуем позицию касания в локальные координаты Canvas
-        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, eventData.position, _uiCamera, out localPoint))
+        if (IsNearEdge(eventData.position))
         {
-            float canvasWidth = rectTransform.rect.width;
-            
-            // Проверяем, началось ли касание у левого или правого края
-            if (localPoint.x < edgeThreshold || localPoint.x > canvasWidth - edgeThreshold)
-            {
-                _startPosition = localPoint;
-                _isSwipingFromEdge = true;
-            }
-            else
-            {
-                _isSwipingFromEdge = false;
-            }
+            _startPosition = eventData.position;
+            _isSwipingFromEdge = true;
+        }
+        else
+        {
+            _isSwipingFromEdge = false;
         }
     }
 
@@ -52,21 +42,46 @@ public class EdgeSwipeDetector : MonoBehaviour, IPointerDownHandler, IPointerUpH
     {
         if (!_isSwipingFromEdge) return;
 
-        RectTransform rectTransform = GetComponent<RectTransform>();
-        Vector2 localPoint;
-        
-        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, eventData.position, _uiCamera, out localPoint))
+        Vector2 endPosition = eventData.position;
+        float swipeDistance = Vector2.Distance(_startPosition, endPosition);
+        float horizontalDelta = Mathf.Abs(endPosition.x - _startPosition.x);
+        float verticalDelta = Mathf.Abs(endPosition.y - _startPosition.y);
+
+        if (swipeDistance >= minSwipeDistance && 
+            horizontalDelta > verticalDelta && 
+            verticalDelta < maxVerticalDeviation)
         {
-            float swipeDistance = Mathf.Abs(localPoint.x - _startPosition.x);
-            
-            // Если свайп достаточно длинный — выходим
-            if (swipeDistance >= minSwipeDistance)
-            {
-                ExitGame();
-            }
+            ExitGame();
         }
 
         _isSwipingFromEdge = false;
+    }
+
+    // ✅ Исправленная проверка: используем локальные координаты
+    private bool IsNearEdge(Vector2 screenPoint)
+    {
+        RectTransform rectTransform = GetComponent<RectTransform>();
+        
+        // Конвертируем экранные координаты в локальные координаты RectTransform
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            rectTransform, screenPoint, _uiCamera, out Vector2 localPoint))
+        {
+            // Получаем границы прямоугольника в локальных координатах
+            Rect rect = rectTransform.rect;
+            
+            // Проверяем левый край: localPoint.x < edgeThreshold (относительно левого края)
+            bool isNearLeft = localPoint.x < rect.xMin + edgeThreshold;
+            
+            // Проверяем правый край: localPoint.x > rect.xMax - edgeThreshold
+            bool isNearRight = localPoint.x > rect.xMax - edgeThreshold;
+            
+            // Опционально: можно добавить проверку по вертикали, если нужно
+            bool withinVerticalBounds = localPoint.y >= rect.yMin && localPoint.y <= rect.yMax;
+            
+            return withinVerticalBounds && (isNearLeft || isNearRight);
+        }
+        
+        return false;
     }
 
     private void ExitGame()
@@ -75,8 +90,12 @@ public class EdgeSwipeDetector : MonoBehaviour, IPointerDownHandler, IPointerUpH
 
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
-#else
+#elif UNITY_ANDROID
         Application.Quit();
+#elif UNITY_IOS
+        Debug.LogWarning("iOS: программный выход из приложения заблокирован.");
+        // На iOS можно только свернуть приложение, но не закрыть
+        // Для выхода предложите игроку сделать это вручную
 #endif
     }
 }
