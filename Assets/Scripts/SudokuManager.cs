@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -56,11 +57,44 @@ public class SudokuManager : MonoBehaviour
         {
             _solutionBoard = GameData.SolutionBoard;
             InitializeFromPuzzle();
-            GameData.Clear();
+            GameData.Clear(); // Очищаем доски, сложность при этом сохраняется!
         }
         else
         {
             Debug.LogError("Нет данных пазла в GameData! Сгенерируйте пазл через меню сложности.");
+        }
+    }
+
+    /// <summary>
+    /// Метод для ПОЛНОГО ПЕРЕЗАПУСКА уровня (Генерируется новая доска на той же сложности).
+    /// Привязывается к кнопке сброса в GameScene через Инспектор.
+    /// </summary>
+    public void RestartGame()
+    {
+        // 1. Получаем текущую сложность
+        Difficulty currentDifficulty = GameData.SelectedDifficulty;
+        
+        // 2. Получаем целевое количество подсказок для этой сложности
+        int targetClues = DifficultyHelper.GetTargetClues(currentDifficulty);
+        
+        // 3. Генерируем новую головоломку и решение (используем распаковку кортежа)
+        var (puzzle, solution) = SudokuEngine.GeneratePuzzle(targetClues);
+
+        if (puzzle != null && solution != null)
+        {
+            // 4. Записываем новые данные в GameData
+            GameData.PuzzleBoard = puzzle;
+            GameData.SolutionBoard = solution;
+            GameData.SelectedDifficulty = currentDifficulty; // Сохраняем ту же сложность
+
+            Debug.Log($"[Restart] Сгенерирована новая головоломка. Сложность: {currentDifficulty}, Подсказок: {targetClues}");
+
+            // 5. Перезагружаем текущую сцену игры
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+        else
+        {
+            Debug.LogError("Не удалось сгенерировать новую доску при перезапуске!");
         }
     }
 
@@ -174,31 +208,21 @@ public class SudokuManager : MonoBehaviour
         return 0;
     }
 
-    /// <summary>
-    /// Проверяет, является ли текущее состояние доски правильным и полным.
-    /// Вызывается из DropTarget после каждого успешного переноса цифры.
-    /// </summary>
     public void CheckBoardValidity()
     {
-        // 1. Проверяем, все ли ячейки заполнены.
         if (AllCells.Any(cell => cell.CurrentValue == -1))
         {
             return; 
         }
 
-        // 2. Все заполнено, собираем состояние и проверяем его на соответствие правилам Судоку.
         int[,] currentBoard = GetCurrentBoardState();
         
         if (IsBoardValid(currentBoard))
         {
             EndGame(true);
         }
-        // else - если неправильно, игра просто продолжается
     }
 
-    /// <summary>
-    /// Собирает текущее состояние доски 9x9, используя координаты Row/Column из каждой GridCell.
-    /// </summary>
     private int[,] GetCurrentBoardState()
     {
         int[,] board = new int[GridSize, GridSize];
@@ -287,10 +311,6 @@ public class SudokuManager : MonoBehaviour
         return true;
     }
 
-    /// <summary>
-    /// Автоматически заполняет доску правильным решением.
-    /// Вызывается кнопкой "Решить".
-    /// </summary>
     public void SolveBoard()
     {
         if (NumberPrefabs == null || NumberPrefabs.Length != GridSize)
@@ -299,76 +319,55 @@ public class SudokuManager : MonoBehaviour
             return;
         }
 
-        // 1. Очистка доски от всех перетащенных чисел
         ClearBoardVisuals();
 
-        // 2. Установка значений и визуальных элементов
         foreach (var cell in AllCells)
         {
             if (cell.IsGiven) continue;
 
             int solutionValue = _solutionBoard[cell.Row, cell.Column];
-            
-            // Устанавливаем значение в ячейку данных
             cell.SetValue(solutionValue);
             
-            // Получаем соответствующий префаб (индекс 0 = цифра 1, индекс 8 = цифра 9)
             int prefabIndex = solutionValue - 1; 
             if (prefabIndex < 0 || prefabIndex >= GridSize) continue;
             
             GameObject numberPrefab = NumberPrefabs[prefabIndex]; 
-            
-            // Создаем новый объект цифры и делаем его дочерним элементом ячейки
             GameObject newNumber = Instantiate(numberPrefab, cell.transform);
             
             var newDraggable = newNumber.GetComponent<DraggableNumber>();
             if (newDraggable != null)
             {
-                // Устанавливаем значение для клонированного объекта
                 newDraggable.SetValue(solutionValue);
             }
 
             newNumber.GetComponent<RectTransform>().anchoredPosition = Vector2.zero;
 
-            // Принудительно устанавливаем правильный текст
             TextMeshProUGUI numberText = newNumber.GetComponentInChildren<TextMeshProUGUI>();
             if (numberText != null)
             {
                 numberText.text = solutionValue.ToString(); 
             }
-            else
-            {
-                Debug.LogError($"Не найден компонент TextMeshProUGUI в клонированном объекте {newNumber.name}. Визуальное значение может быть неверным.");
-            }
 
-            // Удаляем компоненты, чтобы цифру нельзя было снова перетащить
             Destroy(newNumber.GetComponent<DraggableNumber>()); 
             Destroy(newNumber.GetComponent<CanvasGroup>());
         }
 
-        // 3. Проверка победы (чтобы показать WinPanel)
         EndGame(true);
     }
 
-    /// <summary>
-    /// Вспомогательный метод для удаления всех DraggableNumber с поля.
-    /// </summary>
     private void ClearBoardVisuals()
     {
         foreach (var cell in AllCells)
         {
             if (cell.IsGiven) continue;
 
-            // 1. Сбросить значение данных
             cell.ClearValue(); 
             
-            // 2. Удалить дочерние объекты (клоны DraggableNumber)
             for (int i = cell.transform.childCount - 1; i >= 0; i--)
             {
                 GameObject child = cell.transform.GetChild(i).gameObject;
                 var draggable = child.GetComponent<DraggableNumber>();
                 
-                // Уничтожаем все объекты, которые были перетащены или созданы при решении
                 if (draggable != null || (child.name.Contains("(Clone)") && !child.name.Contains("Text")))
                 {
                     Destroy(child);
@@ -383,8 +382,6 @@ public class SudokuManager : MonoBehaviour
         {
             Debug.Log("Поздравляем! Вы решили Судоку!");
             if(WinPanel != null) WinPanel.SetActive(true);
-            
-            // Здесь можно добавить логику отключения перетаскивания
         }
     }
 }

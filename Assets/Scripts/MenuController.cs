@@ -8,4 +8,10 @@ public class MenuController : MonoBehaviour
         SceneManager.LoadScene("DifficultScene"); 
     }
     
+    public void RestartGame()
+    {
+        string currentSceneName = SceneManager.GetActiveScene().name;
+        SceneManager.LoadScene(currentSceneName);
+    }
+    
 }

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using System; // Добавлено для корректной работы с типами, если Difficulty - enum
 
 public class DifficultController : MonoBehaviour
 {
