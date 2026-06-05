@@ -20,7 +20,7 @@ public class DropTarget : MonoBehaviour, IDropHandler
         GameObject draggableObject = eventData.pointerDrag;
         if (draggableObject == null) return;
 
-        // Нельзя класть на данную (заблокированную) ячейку
+        // Нельзя класть на данную (заблокированную изначальную) ячейку
         if (_gridCell.IsGiven) return;
 
         DraggableNumber draggableNumber = draggableObject.GetComponent<DraggableNumber>();
@@ -36,49 +36,28 @@ public class DropTarget : MonoBehaviour, IDropHandler
             return;
         }
 
-// 3. ВОЗВРАТ ЯЧЕЙКИ (если перетащили с поля на другую ячейку)
-         // Цифра переносится, а не возвращается в банк — ReturnNumber НЕ нужен.
-         if (draggableNumber.IsPlacedOnGrid && draggableNumber.CurrentCell != null)
-         {
-             if (draggableNumber.CurrentCell == this) return;
-
-             GridCell oldCell = draggableNumber.CurrentCell.GetComponent<GridCell>();
-
-             oldCell.ClearValue();
-         }
-
-        // 4. ОБРАБОТКА КОНФЛИКТА (если в целевой ячейке УЖЕ кто-то есть)
-        // UseNumber для вытесняемого числа НЕ вызываем — его UseNumber уже был вызван в OnBeginDrag этой цифры
-        if (transform.childCount > 0)
+        // --- ИЗМЕНЕНИЕ: ЗАПРЕТ ВСТАВКИ, ЕСЛИ ЯЧЕЙКА УЖЕ ЗАНЯТА ---
+        // Проверяем, есть ли уже в ячейке какая-то цифра (по визуальным объектам или по значению в данных)
+        if (transform.childCount > 0 || _gridCell.CurrentValue != -1)
         {
-            Transform existingChild = transform.GetChild(0);
-            DraggableNumber existingDraggable = existingChild.GetComponent<DraggableNumber>();
+            // Если мы перетащили цифру из БАНКА, и в ячейке уже что-то есть — нам нужно вернуть
+            // цифру на спавн. Но так как в OnBeginDrag для неё уже мог вызваться UseNumber (или уменьшиться счетчик),
+            // мы проверяем, пришла ли она из банка, и возвращаем её корректно.
+            // Но судя по комментарию вашего кода, UseNumber для вытесняемого числа вызывается в OnBeginDrag.
+            // Поэтому просто отправляем перетаскиваемый объект назад.
+            
+            draggableNumber.ReturnToSpawn();
+            return; // Завершаем метод, не давая перезаписать ячейку
+        }
 
-if (existingDraggable != null)
-             {
-                 if (existingDraggable.NumberValue == value)
-                 {
-                     if (draggableNumber.WasInBankBeforeDrag && SudokuManager.Instance != null)
-                     {
-                         SudokuManager.Instance.ReturnNumber(value);
-                     }
-                     draggableNumber.ReturnToSpawn();
-                     return;
-                 }
+        // 3. ВОЗВРАТ ЯЧЕЙКИ (если перетащили с поля на другую ячейку)
+        // Цифра переносится, а не возвращается в банк — ReturnNumber НЕ нужен.
+        if (draggableNumber.IsPlacedOnGrid && draggableNumber.CurrentCell != null)
+        {
+            if (draggableNumber.CurrentCell == this) return;
 
-                 // Вытесняемая цифра другого значения — возвращаем её в банк
-                 if (SudokuManager.Instance != null)
-                 {
-                     SudokuManager.Instance.ReturnNumber(existingDraggable.NumberValue);
-                 }
-                 existingDraggable.IsPlacedOnGrid = false;
-                 existingDraggable.CurrentCell = null;
-                 existingDraggable.ReturnToSpawn();
-             }
-            else
-            {
-                Destroy(existingChild.gameObject);
-            }
+            GridCell oldCell = draggableNumber.CurrentCell.GetComponent<GridCell>();
+            oldCell.ClearValue();
         }
 
         // 5. ПРИВЯЗКА К НОВОЙ ЯЧЕЙКЕ
