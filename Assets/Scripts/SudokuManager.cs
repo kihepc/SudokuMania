@@ -176,6 +176,8 @@ public class SudokuManager : MonoBehaviour
 
         if (isGiven)
         {
+            if (numberText != null)
+                numberText.fontStyle = FontStyles.Bold;
             Destroy(newNumber.GetComponent<DraggableNumber>());
             Destroy(newNumber.GetComponent<CanvasGroup>());
         }
