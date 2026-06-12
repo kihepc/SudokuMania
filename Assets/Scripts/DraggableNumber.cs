@@ -97,6 +97,9 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
                     SudokuManager.Instance.ReturnNumber(NumberValue);
                 }
                 
+                GridCell cell = CurrentCell.GetComponent<GridCell>();
+                if (cell != null) cell.ClearValue();
+
                 IsPlacedOnGrid = false;
                 CurrentCell = null;
                 _wasPlacedFromBank = false;
