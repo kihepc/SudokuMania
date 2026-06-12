@@ -36,14 +36,24 @@ public class DropTarget : MonoBehaviour, IDropHandler
             return;
         }
 
-        // --- ИСПРАВЛЕНИЕ БАГА: Проверяем занятость ТОЛЬКО по логическому значению ячейки ---
-        // Если CurrentValue не равно -1, значит в ячейке ОФИЦИАЛЬНО есть цифра.
-        // При этом, если мы перетаскиваем цифру ИЗ ЭТОЙ ЖЕ ячейки и бросаем в неё же (кликнули и отпустили), 
-        // то разрешаем действие (сработает проверка draggableNumber.CurrentCell == this ниже).
+        // Проверяем занятость целевой ячейки.
+        // Если ячейка занята другой цифрой (не из этой же ячейки), блокируем вставку.
         if (_gridCell.CurrentValue != -1 && draggableNumber.CurrentCell != this)
         {
+            // Если цифра была на поле, очищаем её старую ячейку и возвращаем в банк
+            if (draggableNumber.IsPlacedOnGrid && draggableNumber.CurrentCell != null)
+            {
+                GridCell oldCell = draggableNumber.CurrentCell.GetComponent<GridCell>();
+                if (oldCell != null) oldCell.ClearValue();
+
+                if (SudokuManager.Instance != null)
+                    SudokuManager.Instance.ReturnNumber(value);
+
+                draggableNumber.IsPlacedOnGrid = false;
+                draggableNumber.CurrentCell = null;
+            }
             // Если цифра была взята из банка, возвращаем её в банк
-            if (draggableNumber.WasInBankBeforeDrag && SudokuManager.Instance != null)
+            else if (draggableNumber.WasInBankBeforeDrag && SudokuManager.Instance != null)
             {
                 SudokuManager.Instance.ReturnNumber(value);
             }
