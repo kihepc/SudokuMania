@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using System.Collections.Generic;
 
 public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
@@ -22,6 +23,7 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
     
     private Transform _originalParent; 
     private Transform _originalSpawnSlot; 
+    private List<GridCell> _highlightedCells = new List<GridCell>();
 
     private void Start()
     {
@@ -63,6 +65,9 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
             SudokuManager.Instance.UseNumber(NumberValue);
         }
         
+        // Подсвечиваем все ячейки с таким же значением
+        HighlightSameNumbers();
+
         _rectTransform.SetParent(_mainCanvas.transform);
         _rectTransform.SetAsLastSibling(); 
         
@@ -75,8 +80,40 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
         _rectTransform.anchoredPosition += eventData.delta / _mainCanvas.scaleFactor;
     }
 
+    private void HighlightSameNumbers()
+    {
+        // Снимаем предыдущую подсветку, если вдруг осталась
+        ClearHighlights();
+
+        if (SudokuManager.Instance == null) return;
+
+        foreach (var cell in SudokuManager.Instance.AllCells)
+        {
+            if (cell.CurrentValue == NumberValue)
+            {
+                cell.SetHighlight(true);
+                _highlightedCells.Add(cell);
+            }
+        }
+    }
+
+    private void ClearHighlights()
+    {
+        foreach (var cell in _highlightedCells)
+        {
+            if (cell != null)
+            {
+                cell.SetHighlight(false);
+            }
+        }
+        _highlightedCells.Clear();
+    }
+
     public void OnEndDrag(PointerEventData eventData)
     {
+        // Снимаем подсветку со всех ячеек
+        ClearHighlights();
+
         _canvasGroup.blocksRaycasts = true;
 
         if (_rectTransform.parent == _mainCanvas.transform) 

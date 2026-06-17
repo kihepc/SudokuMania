@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 public class GridCell : MonoBehaviour
 {
@@ -14,6 +15,13 @@ public class GridCell : MonoBehaviour
     // Является ли ячейка данной (заблокирована, нельзя менять)
     public bool IsGiven { get; set; }
 
+    private Image _backgroundImage;
+
+    private void Awake()
+    {
+        _backgroundImage = GetComponent<Image>();
+    }
+
     // Метод для обновления значения ячейки, вызывается из DropTarget.
     public void SetValue(int value)
     {
@@ -24,5 +32,14 @@ public class GridCell : MonoBehaviour
     public void ClearValue()
     {
         CurrentValue = -1;
+    }
+
+    // Подсветка фона ячейки голубым (true) или сброс в белый (false)
+    public void SetHighlight(bool highlight)
+    {
+        if (_backgroundImage != null)
+        {
+            _backgroundImage.color = highlight ? new Color(0.35f, 0.85f, 1f, 0.65f) : Color.white;
+        }
     }
 }
