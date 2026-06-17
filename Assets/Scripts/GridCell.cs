@@ -39,7 +39,7 @@ public class GridCell : MonoBehaviour
     {
         if (_backgroundImage != null)
         {
-            _backgroundImage.color = highlight ? new Color(0.35f, 0.85f, 1f, 0.65f) : Color.white;
+            _backgroundImage.color = highlight ? new Color(0.824f, 0.961f, 1.0f, 1.0f) : Color.white;
         }
     }
 }
