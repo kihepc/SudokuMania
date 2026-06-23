@@ -29,6 +29,13 @@ public class SudokuManager : MonoBehaviour
 
     private int[] _remainingNumbers = { 9, 9, 9, 9, 9, 9, 9, 9, 9 };
 
+
+    // Список подсвеченных ячеек (для очистки)
+    private List<GridCell> _highlightedCells = new List<GridCell>();
+
+    // Значение, для которого сейчас активна подсветка (-1 = подсветка неактивна)
+    private int _highlightedValue = -1;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -63,6 +70,118 @@ public class SudokuManager : MonoBehaviour
         {
             Debug.LogError("Нет данных пазла в GameData! Сгенерируйте пазл через меню сложности.");
         }
+    }
+
+    /// <summary>
+    /// Проверяет, активна ли подсветка для указанного значения.
+    /// </summary>
+    public bool IsHighlightedForValue(int numberValue)
+    {
+        return _highlightedValue == numberValue;
+    }
+
+    public void HighlightRaysForNumber(int numberValue)
+    {
+        ClearAllHighlights();
+        _highlightedValue = numberValue;
+
+        foreach (var cell in AllCells)
+        {
+            if (cell.CurrentValue == numberValue)
+            {
+                // Подсвечиваем саму ячейку с цифрой (голубым цветом)
+                cell.SetHighlightSource(true);
+                _highlightedCells.Add(cell);
+
+                // Подсвечиваем всю строку (серым)
+                HighlightFullRow(cell.Row);
+
+                // Подсвечиваем весь столбец (серым)
+                HighlightFullColumn(cell.Column);
+
+                // Подсвечиваем весь малый квадрат 3×3 (серым)
+                HighlightBlock(cell.Row, cell.Column);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Подсвечивает все ячейки заданной строки.
+    /// </summary>
+    private void HighlightFullRow(int row)
+    {
+        for (int col = 0; col < GridSize; col++)
+        {
+            GridCell cell = GetCellAt(row, col);
+            if (cell != null)
+            {
+                cell.SetHighlightRay(true);
+                _highlightedCells.Add(cell);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Подсвечивает все ячейки заданного столбца.
+    /// </summary>
+    private void HighlightFullColumn(int col)
+    {
+        for (int row = 0; row < GridSize; row++)
+        {
+            GridCell cell = GetCellAt(row, col);
+            if (cell != null)
+            {
+                cell.SetHighlightRay(true);
+                _highlightedCells.Add(cell);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Подсвечивает все ячейки малого квадрата 3×3, в котором находится указанная ячейка.
+    /// </summary>
+    private void HighlightBlock(int row, int col)
+    {
+        int blockStartRow = (row / 3) * 3;
+        int blockStartCol = (col / 3) * 3;
+
+        for (int r = blockStartRow; r < blockStartRow + 3; r++)
+        {
+            for (int c = blockStartCol; c < blockStartCol + 3; c++)
+            {
+                GridCell cell = GetCellAt(r, c);
+                if (cell != null)
+                {
+                    cell.SetHighlightRay(true);
+                    _highlightedCells.Add(cell);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Очищает подсветку со всех подсвеченных ячеек.
+    /// </summary>
+    public void ClearAllHighlights()
+    {
+        foreach (var cell in _highlightedCells)
+        {
+            if (cell != null) cell.ResetHighlight();
+        }
+        _highlightedCells.Clear();
+        _highlightedValue = -1;
+    }
+
+    /// <summary>
+    /// Возвращает ячейку по глобальным координатам (строка, столбец).
+    /// </summary>
+    private GridCell GetCellAt(int row, int col)
+    {
+        foreach (var cell in AllCells)
+        {
+            if (cell.Row == row && cell.Column == col) return cell;
+        }
+        return null;
     }
 
     /// <summary>

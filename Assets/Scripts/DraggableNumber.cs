@@ -1,8 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
-using System.Collections.Generic;
 
-public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
 {
     [Header("Настройки значения")]
     [Tooltip("Значение цифры (1 для Number 1, 9 для Number 9). Установите вручную в Инспекторе.")]
@@ -23,7 +22,6 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
     
     private Transform _originalParent; 
     private Transform _originalSpawnSlot; 
-    private List<GridCell> _highlightedCells = new List<GridCell>();
 
     private void Start()
     {
@@ -65,8 +63,11 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
             SudokuManager.Instance.UseNumber(NumberValue);
         }
         
-        // Подсвечиваем все ячейки с таким же значением
-        HighlightSameNumbers();
+        // Подсвечиваем лучи от всех ячеек с таким же значением
+        if (SudokuManager.Instance != null)
+        {
+            SudokuManager.Instance.HighlightRaysForNumber(NumberValue);
+        }
 
         _rectTransform.SetParent(_mainCanvas.transform);
         _rectTransform.SetAsLastSibling(); 
@@ -80,39 +81,13 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
         _rectTransform.anchoredPosition += eventData.delta / _mainCanvas.scaleFactor;
     }
 
-    private void HighlightSameNumbers()
-    {
-        // Снимаем предыдущую подсветку, если вдруг осталась
-        ClearHighlights();
-
-        if (SudokuManager.Instance == null) return;
-
-        foreach (var cell in SudokuManager.Instance.AllCells)
-        {
-            if (cell.CurrentValue == NumberValue)
-            {
-                cell.SetHighlight(true);
-                _highlightedCells.Add(cell);
-            }
-        }
-    }
-
-    private void ClearHighlights()
-    {
-        foreach (var cell in _highlightedCells)
-        {
-            if (cell != null)
-            {
-                cell.SetHighlight(false);
-            }
-        }
-        _highlightedCells.Clear();
-    }
-
     public void OnEndDrag(PointerEventData eventData)
     {
         // Снимаем подсветку со всех ячеек
-        ClearHighlights();
+        if (SudokuManager.Instance != null)
+        {
+            SudokuManager.Instance.ClearAllHighlights();
+        }
 
         _canvasGroup.blocksRaycasts = true;
 
@@ -147,6 +122,24 @@ public class DraggableNumber : MonoBehaviour, IBeginDragHandler, IDragHandler, I
         else
         {
             _wasInBankBeforeDrag = false;
+        }
+    }
+
+    // Обработка клика по цифре на поле
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (!IsPlacedOnGrid) return;
+
+        if (SudokuManager.Instance != null)
+        {
+            if (SudokuManager.Instance.IsHighlightedForValue(NumberValue))
+            {
+                SudokuManager.Instance.ClearAllHighlights();
+            }
+            else
+            {
+                SudokuManager.Instance.HighlightRaysForNumber(NumberValue);
+            }
         }
     }
     
