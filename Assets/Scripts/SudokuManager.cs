@@ -89,18 +89,14 @@ public class SudokuManager : MonoBehaviour
         {
             if (cell.CurrentValue == numberValue)
             {
-                // Подсвечиваем саму ячейку с цифрой (голубым цветом)
+                // Сначала подсвечиваем серые зоны (строка, столбец, блок)
+                HighlightFullRow(cell.Row);
+                HighlightFullColumn(cell.Column);
+                HighlightBlock(cell.Row, cell.Column);
+
+                // Потом голубым ПОВЕРХ — саму ячейку с цифрой
                 cell.SetHighlightSource(true);
                 _highlightedCells.Add(cell);
-
-                // Подсвечиваем всю строку (серым)
-                HighlightFullRow(cell.Row);
-
-                // Подсвечиваем весь столбец (серым)
-                HighlightFullColumn(cell.Column);
-
-                // Подсвечиваем весь малый квадрат 3×3 (серым)
-                HighlightBlock(cell.Row, cell.Column);
             }
         }
     }
