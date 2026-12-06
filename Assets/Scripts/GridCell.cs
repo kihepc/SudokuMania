@@ -18,6 +18,18 @@ public class GridCell : MonoBehaviour, IPointerClickHandler
 
     private Image _backgroundImage;
 
+    // Цвета фона
+    private static readonly Color RayColor      = new Color(0.92f, 0.92f, 0.92f, 1.0f);
+    private static readonly Color SourceColor   = new Color(0.824f, 0.961f, 1.0f, 1.0f);
+    private static readonly Color ConflictColor = new Color(1.0f, 0.6f, 0.6f, 1.0f);
+
+    // Состояния подсветки
+    private bool _isRay;
+    private bool _isSource;
+
+    // Цифра в ячейке нарушает правила судоку (повтор в строке/столбце/блоке)
+    public bool IsConflict { get; private set; }
+
     private void Awake()
     {
         _backgroundImage = GetComponent<Image>();
@@ -27,39 +39,54 @@ public class GridCell : MonoBehaviour, IPointerClickHandler
     public void SetValue(int value)
     {
         CurrentValue = value;
+        if (SudokuManager.Instance != null) SudokuManager.Instance.UpdateConflicts();
     }
 
     // Метод для очистки значения.
     public void ClearValue()
     {
         CurrentValue = -1;
+        if (SudokuManager.Instance != null) SudokuManager.Instance.UpdateConflicts();
+    }
+
+    // Пометить ячейку как конфликтную (красный фон)
+    public void SetConflict(bool conflict)
+    {
+        IsConflict = conflict;
+        ApplyColor();
     }
 
     // Подсветка фона ячейки для лучей (серый)
     public void SetHighlightRay(bool highlight)
     {
-        if (_backgroundImage != null)
-        {
-            _backgroundImage.color = highlight ? new Color(0.92f, 0.92f, 0.92f, 1.0f) : Color.white;
-        }
+        _isRay = highlight;
+        ApplyColor();
     }
 
     // Подсветка фона ячейки для источника (цифры с совпадающим значением) — голубой
     public void SetHighlightSource(bool highlight)
     {
-        if (_backgroundImage != null)
-        {
-            _backgroundImage.color = highlight ? new Color(0.824f, 0.961f, 1.0f, 1.0f) : Color.white;
-        }
+        _isSource = highlight;
+        ApplyColor();
     }
 
-    // Сброс цвета фона в белый
+    // Сброс подсветки (конфликт остаётся красным)
     public void ResetHighlight()
     {
-        if (_backgroundImage != null)
-        {
-            _backgroundImage.color = Color.white;
-        }
+        _isRay = false;
+        _isSource = false;
+        ApplyColor();
+    }
+
+    // Итоговый цвет: красный (конфликт) > голубой (источник) > серый (луч) > белый
+    private void ApplyColor()
+    {
+        if (_backgroundImage == null) return;
+
+        if (IsConflict)      _backgroundImage.color = ConflictColor;
+        else if (_isSource)  _backgroundImage.color = SourceColor;
+        else if (_isRay)     _backgroundImage.color = RayColor;
+        else                 _backgroundImage.color = Color.white;
     }
 
     // Обработка клика по ячейке

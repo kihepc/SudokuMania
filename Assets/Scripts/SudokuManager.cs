@@ -169,6 +169,45 @@ public class SudokuManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Пересчитывает конфликты: вставленная игроком цифра, которая повторяется
+    /// в строке, столбце или блоке 3×3, получает красный фон.
+    /// </summary>
+    public void UpdateConflicts()
+    {
+        if (AllCells == null) return;
+
+        GridCell[,] grid = new GridCell[GridSize, GridSize];
+        foreach (var cell in AllCells)
+        {
+            if (cell.Row >= 0 && cell.Row < GridSize && cell.Column >= 0 && cell.Column < GridSize)
+                grid[cell.Row, cell.Column] = cell;
+        }
+
+        foreach (var cell in AllCells)
+        {
+            bool conflict = false;
+            int v = cell.CurrentValue;
+
+            if (v != -1 && !cell.IsGiven)
+            {
+                int r = cell.Row, c = cell.Column;
+                int br = (r / 3) * 3, bc = (c / 3) * 3;
+
+                for (int i = 0; i < GridSize && !conflict; i++)
+                {
+                    if (i != c && grid[r, i] != null && grid[r, i].CurrentValue == v) conflict = true;
+                    if (i != r && grid[i, c] != null && grid[i, c].CurrentValue == v) conflict = true;
+
+                    int rr = br + i / 3, cc = bc + i % 3;
+                    if ((rr != r || cc != c) && grid[rr, cc] != null && grid[rr, cc].CurrentValue == v) conflict = true;
+                }
+            }
+
+            if (cell.IsConflict != conflict) cell.SetConflict(conflict);
+        }
+    }
+
+    /// <summary>
     /// Возвращает ячейку по глобальным координатам (строка, столбец).
     /// </summary>
     private GridCell GetCellAt(int row, int col)
